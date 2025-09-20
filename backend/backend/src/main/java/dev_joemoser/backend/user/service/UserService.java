@@ -1,6 +1,8 @@
 package dev_joemoser.backend.user.service;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import dev_joemoser.backend.config.EnvironmentService;
 import dev_joemoser.backend.jwt.JwtService;
 import dev_joemoser.backend.user.dto.LoginRequest;
 import dev_joemoser.backend.user.dto.RegisterRequest;
@@ -23,26 +26,32 @@ import jakarta.servlet.http.HttpServletRequest;
 @Service
 public class UserService
 {
-    private final String ADMIN_NAME = "joe";
-
-    @Autowired
+    private EnvironmentService environmentService;
     private UserRepository userRepository;
-
-    @Autowired
     private JwtService jwtService;
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    public UserService(EnvironmentService environmentService, UserRepository userRepository, JwtService jwtService, PasswordEncoder passwordEncoder)
+    {
+        this.environmentService = environmentService;
+        this.userRepository = userRepository;
+        this.jwtService = jwtService;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     public boolean register(RegisterRequest request)
     {
-        if(userRepository.findByUsername(request.username).isPresent()) return false;
+        List<String> adminUsernames = environmentService.getVariableList("user.admin_names");
+        if(adminUsernames == null) adminUsernames = Collections.singletonList("admin");
+
+        if(userRepository.existsByUsername(request.username)) return false;
 
         User user = User.builder()
                         .username(request.username)
                         .email(request.email)
                         .password(passwordEncoder.encode(request.password))
-                        .role(request.username.equals(ADMIN_NAME) ? Role.ADMIN : Role.USER)
+                        .role(adminUsernames.contains(request.username) ? Role.ADMIN : Role.USER)
                         .build();
 
         userRepository.save(user);
@@ -59,24 +68,46 @@ public class UserService
 
         String jwt = jwtService.generateToken(user);
 
+        //getting and validating cookie attributes
+        //secure
+        Boolean secure = environmentService.getBooleanVariable("cookie.secure");
+        if(secure == null) secure = false;
+        //same site
+        String sameSite = environmentService.getVariable("cookie.same_site");
+        if(sameSite == null) sameSite = "None";
+        //max age (in seconds)
+        Integer maxAge = environmentService.getIntegerVariable("cookie.max_age");
+        if(maxAge == null) maxAge = 3600;
+
         ResponseCookie cookie = ResponseCookie.from("jwt", jwt)
                                                 .httpOnly(true)
-                                                .secure(false) //change me!
+                                                .secure(secure)
                                                 .path("/")
-                                                .maxAge(60 * 60)
-                                                .sameSite("None") //change me!
+                                                .maxAge(maxAge)
+                                                .sameSite(sameSite)
                                                 .build();
         return cookie.toString();
     }
 
     public String logout()
     {
+        //getting and validating cookie attributes
+        //secure
+        Boolean secure = environmentService.getBooleanVariable("cookie.secure");
+        if(secure == null) secure = false;
+        //same site
+        String sameSite = environmentService.getVariable("cookie.same_site");
+        if(sameSite == null) sameSite = "None";
+        //max age (in seconds)
+        Integer maxAge = environmentService.getIntegerVariable("cookie.max_age");
+        if(maxAge == null) maxAge = 3600;
+
         ResponseCookie cookie = ResponseCookie.from("jwt", "")
                                                 .httpOnly(true)
-                                                .secure(false) //change me!
+                                                .secure(secure)
                                                 .path("/")
-                                                .maxAge(60 * 60)
-                                                .sameSite("None") //change me!
+                                                .maxAge(maxAge)
+                                                .sameSite(sameSite)
                                                 .build();
         return cookie.toString();
     }

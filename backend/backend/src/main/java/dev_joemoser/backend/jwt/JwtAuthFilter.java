@@ -5,6 +5,7 @@ import java.util.Collections;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -12,6 +13,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import dev_joemoser.backend.config.EnvironmentService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -24,7 +26,15 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter
 {
-    private final SecretKey key = Keys.hmacShaKeyFor("this is a temporary key to be replaced by env variables".getBytes());
+    private EnvironmentService environmentService;
+    private final SecretKey key;
+
+    @Autowired
+    public JwtAuthFilter(EnvironmentService environmentService)
+    {
+        this.environmentService = environmentService;
+        this.key = Keys.hmacShaKeyFor(environmentService.getVariable("jwt.secret").getBytes());
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)

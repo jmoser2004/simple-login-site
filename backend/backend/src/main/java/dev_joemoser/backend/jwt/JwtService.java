@@ -4,8 +4,10 @@ import java.util.Date;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import dev_joemoser.backend.config.EnvironmentService;
 import dev_joemoser.backend.user.model.User;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -13,8 +15,19 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService
 {
-    private final SecretKey key = Keys.hmacShaKeyFor("this is a temporary key to be replaced by env variables".getBytes());
-    private final Long timeToLive = (long) (60 * 60 * 1000);
+    @Autowired
+    private EnvironmentService environmentService;
+
+    private final SecretKey key;
+    private final Long timeToLive;
+
+    @Autowired
+    public JwtService(EnvironmentService environmentService)
+    {
+        this.environmentService = environmentService;
+        this.key = Keys.hmacShaKeyFor(environmentService.getVariable("jwt.secret").getBytes());
+        this.timeToLive = (long) environmentService.getIntegerVariable("jwt.ttl");
+    }
 
     public String generateToken(User user)
     {
