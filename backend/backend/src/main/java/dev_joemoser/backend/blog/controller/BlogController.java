@@ -1,6 +1,7 @@
 package dev_joemoser.backend.blog.controller;
 
-import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -30,9 +31,9 @@ public class BlogController
     @GetMapping("/blog")
     public ResponseEntity<?> displayAllPosts()
     {
-        ArrayList<BlogPost> allBlogPosts = new ArrayList<>(blogPostService.getAllPosts());
+        Map<String, List<BlogPost>> response = Map.of("posts", blogPostService.getAllPosts());
 
-        return ResponseEntity.ok().body(allBlogPosts);
+        return ResponseEntity.ok().body(response);
     }
 
     @GetMapping("/blog/{id}")
@@ -43,7 +44,7 @@ public class BlogController
         BlogPost blogPost = blogPostService.getPost(longId);
         if(blogPost == null) return ResponseEntity.status(404).body("Blog post with id " + id + " not found.");
 
-        return ResponseEntity.ok().body(blogPost);
+        return ResponseEntity.ok().body(Map.of("post", blogPost));
     }
 
     @PostMapping("/admin/createBlogPost")
